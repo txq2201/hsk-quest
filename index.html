@@ -1112,7 +1112,8 @@
         body.app-locked > header,
         body.app-locked > main,
         body.app-locked > nav,
-        body.app-locked > #sync-modal {
+        body.app-locked > #sync-modal,
+        body.app-locked > #confetti-canvas {
             display: none !important;
         }
         .lock-overlay {
@@ -1132,9 +1133,6 @@
         }
         .lock-overlay.hidden {
             display: none !important;
-        }
-        .lock-overlay.hidden {
-            display: none;
         }
         .lock-card {
             width: 100%;
@@ -1578,10 +1576,12 @@
                 Nhập <b>mã kích hoạt</b> bạn đã nhận khi mua ứng dụng.<br>
                 Bạn chỉ cần nhập <b>1 lần duy nhất</b> trên thiết bị này.
             </p>
-            <input type="text" class="lock-input" id="license-input" placeholder="" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" inputmode="text">
-            <button class="btn-primary" id="btn-license-activate" style="width:100%;padding:13px;">
-                🔓 Kích hoạt & Vào học ngay
-            </button>
+            <form id="license-form" action="javascript:void(0);" autocomplete="off" style="margin:0;">
+                <input type="text" class="lock-input" id="license-input" placeholder="" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="done">
+                <button type="submit" class="btn-primary" id="btn-license-activate" style="width:100%;padding:13px;">
+                    🔓 Kích hoạt & Vào học ngay
+                </button>
+            </form>
             <div class="lock-note">Trên iPhone, hãy Thêm vào màn hình chính trước rồi mới nhập mã kích hoạt</div>
             <div class="lock-msg" id="license-msg"></div>
             <div class="lock-device" id="license-device-label"></div>
@@ -1653,20 +1653,12 @@
 
                 overlay.classList.remove('hidden');
                 document.body.classList.add('app-locked');
+                var form = document.getElementById('license-form');
                 var input = document.getElementById('license-input');
                 var btn = document.getElementById('btn-license-activate');
                 var msg = document.getElementById('license-msg');
 
-                if (input) {
-                    input.addEventListener('touchend', function() {
-                        this.focus();
-                    }, { passive: true });
-                    input.addEventListener('click', function() {
-                        this.focus();
-                    });
-                }
-
-                btn.onclick = function() {
+                function doActivate() {
                     var code = (input.value || '').trim().toUpperCase();
                     if (!code) {
                         msg.style.color = '#e11d48';
@@ -1702,215 +1694,145 @@
                             btn.disabled = false;
                             btn.textContent = '🔓 Kích hoạt & Vào học ngay';
                         });
-                };
+                }
+
+                if (form) {
+                    form.onsubmit = function(e) {
+                        e.preventDefault();
+                        doActivate();
+                    };
+                }
+                if (btn) {
+                    btn.onclick = function(e) {
+                        e.preventDefault();
+                        doActivate();
+                    };
+                }
             }
 
-            // 1. TẠO ICON 512x512 PNG ĐẸP CHO IPHONE & FAVICON
-            function generateAppIcon() {
-                try {
-                    var canvas = document.createElement('canvas');
-                    canvas.width = 512;
-                    canvas.height = 512;
-                    var ctx = canvas.getContext('2d');
-                    if (!ctx) return;
+            // 1. HẰNG SỐ, DỮ LIỆU MẪU & TRẠNG THÁI (STATE)
+            var STORAGE_KEY = 'hsk_quest_pro_state_v1';
 
-                    var grad = ctx.createLinearGradient(0, 0, 512, 512);
-                    grad.addColorStop(0, '#ef4444');
-                    grad.addColorStop(0.5, '#f97316');
-                    grad.addColorStop(1, '#facc15');
-                    ctx.fillStyle = grad;
-                    ctx.fillRect(0, 0, 512, 512);
-
-                    var glow = ctx.createRadialGradient(405, 110, 8, 405, 110, 95);
-                    glow.addColorStop(0, 'rgba(255,255,255,0.45)');
-                    glow.addColorStop(1, 'rgba(255,255,255,0)');
-                    ctx.fillStyle = glow;
-                    ctx.fillRect(300, 0, 212, 212);
-
-                    ctx.save();
-                    ctx.translate(402, 108);
-                    ctx.fillStyle = '#fef9c3';
-                    ctx.beginPath();
-                    ctx.moveTo(0, -34);
-                    ctx.quadraticCurveTo(6, -6, 34, 0);
-                    ctx.quadraticCurveTo(6, 6, 0, 34);
-                    ctx.quadraticCurveTo(-6, 6, -34, 0);
-                    ctx.quadraticCurveTo(-6, -6, 0, -34);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.restore();
-
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = '900 268px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.shadowColor = 'rgba(154, 52, 18, 0.25)';
-                    ctx.shadowBlur = 18;
-                    ctx.shadowOffsetY = 8;
-                    ctx.fillText('学', 256, 278);
-
-                    var dataUrl = canvas.toDataURL('image/png');
-                    var appleLink = document.getElementById('apple-touch-icon-link');
-                    var favLink = document.getElementById('favicon-link');
-                    if (appleLink) appleLink.href = dataUrl;
-                    if (favLink) {
-                        favLink.type = 'image/png';
-                        favLink.href = dataUrl;
-                    }
-                } catch (e) {}
-            }
-            generateAppIcon();
-
-            // 2. 44 TỪ VỰNG MẪU HSK 1-3 THỰC TẾ
             var SAMPLE_VOCAB = [
                 { level: 'HSK 1', word: '爱', pinyin: 'ài', pos: 'Động từ', meaning: 'Yêu, thích', ex: '我爱学习中文。', exPinyin: 'Wǒ ài xuéxí Zhōngwén.', exMeaning: 'Tôi thích học tiếng Trung.' },
-                { level: 'HSK 1', word: '八', pinyin: 'bā', pos: 'Số từ', meaning: 'Số tám', ex: '现在是八点。', exPinyin: 'Xiànzài shì bā diǎn.', exMeaning: 'Bây giờ là tám giờ.' },
-                { level: 'HSK 1', word: '爸爸', pinyin: 'bàba', pos: 'Danh từ', meaning: 'Bố', ex: '爸爸在家看电视。', exPinyin: 'Bàba zài jiā kàn diànshì.', exMeaning: 'Bố đang xem TV ở nhà.' },
-                { level: 'HSK 1', word: '杯子', pinyin: 'bēizi', pos: 'Danh từ', meaning: 'Cái cốc, cái ly', ex: '这个杯子很漂亮。', exPinyin: 'Zhège bēizi hěn piàoliang.', exMeaning: 'Cái ly này rất đẹp.' },
-                { level: 'HSK 1', word: '北京', pinyin: 'Běijīng', pos: 'Danh từ', meaning: 'Bắc Kinh', ex: '我想去北京旅游。', exPinyin: 'Wǒ xiǎng qù Běijīng lǚyóu.', exMeaning: 'Tôi muốn đi Bắc Kinh du lịch.' },
-                { level: 'HSK 1', word: '本', pinyin: 'běn', pos: 'Lượng từ', meaning: 'Cuốn (sách)', ex: '这是一本中文书。', exPinyin: 'Zhè shì yī běn Zhōngwén shū.', exMeaning: 'Đây là một cuốn sách tiếng Trung.' },
-                { level: 'HSK 1', word: '不客气', pinyin: 'bù kèqi', pos: 'Cụm từ', meaning: 'Đừng khách sáo', ex: '谢谢你！不客气。', exPinyin: 'Xièxie nǐ! Bù kèqi.', exMeaning: 'Cảm ơn bạn! Đừng khách sáo.' },
-                { level: 'HSK 1', word: '茶', pinyin: 'chá', pos: 'Danh từ', meaning: 'Trà', ex: '爷爷喜欢喝茶。', exPinyin: 'Yéye xǐhuan hē chá.', exMeaning: 'Ông nội thích uống trà.' },
-                { level: 'HSK 1', word: '吃', pinyin: 'chī', pos: 'Động từ', meaning: 'Ăn', ex: '我们一起吃饭吧。', exPinyin: 'Wǒmen yīqǐ chīfàn ba.', exMeaning: 'Chúng ta cùng ăn cơm nhé.' },
-                { level: 'HSK 1', word: '打电话', pinyin: 'dǎ diànhuà', pos: 'Động từ', meaning: 'Gọi điện thoại', ex: '请给我打电话。', exPinyin: 'Qǐng gěi wǒ dǎ diànhuà.', exMeaning: 'Hãy gọi điện thoại cho tôi.' },
+                { level: 'HSK 1', word: '八', pinyin: 'bā', pos: 'Số từ', meaning: 'Số tám', ex: '他有八本书。', exPinyin: 'Tā yǒu bā běn shū.', exMeaning: 'Anh ấy có tám quyển sách.' },
+                { level: 'HSK 1', word: '爸爸', pinyin: 'bàba', pos: 'Danh từ', meaning: 'Bố, ba', ex: '爸爸在家里。', exPinyin: 'Bàba zài jiā lǐ.', exMeaning: 'Bố đang ở nhà.' },
+                { level: 'HSK 1', word: '杯子', pinyin: 'bēizi', pos: 'Danh từ', meaning: 'Cái cốc, ly', ex: '这个杯子很大。', exPinyin: 'Zhège bēizi hěn dà.', exMeaning: 'Cái cốc này rất lớn.' },
+                { level: 'HSK 1', word: '北京', pinyin: 'Běijīng', pos: 'Danh từ', meaning: 'Bắc Kinh', ex: '我想去北京。', exPinyin: 'Wǒ xiǎng qù Běijīng.', exMeaning: 'Tôi muốn đi Bắc Kinh.' },
+                { level: 'HSK 1', word: '吃', pinyin: 'chī', pos: 'Động từ', meaning: 'Ăn', ex: '你吃米饭吗？', exPinyin: 'Nǐ chī mǐfàn ma?', exMeaning: 'Bạn ăn cơm không?' },
                 { level: 'HSK 1', word: '大', pinyin: 'dà', pos: 'Tính từ', meaning: 'To, lớn', ex: '这个苹果很大。', exPinyin: 'Zhège píngguǒ hěn dà.', exMeaning: 'Quả táo này rất to.' },
-                { level: 'HSK 1', word: '电脑', pinyin: 'diànnǎo', pos: 'Danh từ', meaning: 'Máy tính', ex: '我的电脑很新。', exPinyin: 'Wǒ de diànnǎo hěn xīn.', exMeaning: 'Máy tính của tôi rất mới.' },
-                { level: 'HSK 1', word: '电影', pinyin: 'diànyǐng', pos: 'Danh từ', meaning: 'Bộ phim', ex: '晚上去看电影吗？', exPinyin: 'Wǎnshang qù kàn diànyǐng ma?', exMeaning: 'Tối đi xem phim không?' },
-                { level: 'HSK 1', word: '对不起', pinyin: 'duìbuqǐ', pos: 'Cụm từ', meaning: 'Xin lỗi', ex: '对不起，我来晚了。', exPinyin: 'Duìbuqǐ, wǒ lái wǎn le.', exMeaning: 'Xin lỗi, tôi đến muộn rồi.' },
-                { level: 'HSK 1', word: '工作', pinyin: 'gōngzuò', pos: 'Danh từ', meaning: 'Công việc', ex: '他在医院工作。', exPinyin: 'Tā zài yīyuàn gōngzuò.', exMeaning: 'Anh ấy làm việc ở bệnh viện.' },
-                { level: 'HSK 1', word: '朋友', pinyin: 'péngyou', pos: 'Danh từ', meaning: 'Bạn bè', ex: '他是我的好朋友。', exPinyin: 'Tā shì wǒ de hǎo péngyou.', exMeaning: 'Anh ấy là bạn tốt của tôi.' },
-                { level: 'HSK 1', word: '谢谢', pinyin: 'xièxie', pos: 'Động từ', meaning: 'Cảm ơn', ex: '非常谢谢你！', exPinyin: 'Fēicháng xièxie nǐ!', exMeaning: 'Cảm ơn bạn rất nhiều!' },
-                { level: 'HSK 1', word: '再见', pinyin: 'zàijiàn', pos: 'Cụm từ', meaning: 'Tạm biệt', ex: '明天见，再见！', exPinyin: 'Míngtiān jiàn, zàijiàn!', exMeaning: 'Hẹn gặp ngày mai, tạm biệt!' },
-                { level: 'HSK 2', word: '吧', pinyin: 'ba', pos: 'Trợ từ', meaning: 'Nhé, đi', ex: '我们走吧。', exPinyin: 'Wǒmen zǒu ba.', exMeaning: 'Chúng ta đi thôi nhé.' },
-                { level: 'HSK 2', word: '白', pinyin: 'bái', pos: 'Tính từ', meaning: 'Màu trắng', ex: '这件衣服是白色的。', exPinyin: 'Zhè jiàn yīfu shì bái sè de.', exMeaning: 'Cái áo này màu trắng.' },
-                { level: 'HSK 2', word: '帮忙', pinyin: 'bāngmáng', pos: 'Động từ', meaning: 'Giúp đỡ', ex: '谢谢你帮忙。', exPinyin: 'Xièxie nǐ bāngmáng.', exMeaning: 'Cảm ơn bạn đã giúp đỡ.' },
-                { level: 'HSK 2', word: '报纸', pinyin: 'bàozhǐ', pos: 'Danh từ', meaning: 'Tờ báo', ex: '爸爸在看报纸。', exPinyin: 'Bàba zài kàn bàozhǐ.', exMeaning: 'Bố đang đọc báo.' },
-                { level: 'HSK 2', word: '唱歌', pinyin: 'chànggē', pos: 'Động từ', meaning: 'Hát', ex: '她唱歌很好听。', exPinyin: 'Tā chànggē hěn hǎotīng.', exMeaning: 'Cô ấy hát rất hay.' },
-                { level: 'HSK 2', word: '出', pinyin: 'chū', pos: 'Động từ', meaning: 'Ra, xuất', ex: '太阳出来了。', exPinyin: 'Tàiyáng chūlái le.', exMeaning: 'Mặt trời đã mọc rồi.' },
-                { level: 'HSK 2', word: '穿', pinyin: 'chuān', pos: 'Động từ', meaning: 'Mặc, đeo', ex: '今天穿红衣服。', exPinyin: 'Jīntiān chuān hóng yīfu.', exMeaning: 'Hôm nay mặc áo màu đỏ.' },
-                { level: 'HSK 2', word: '打篮球', pinyin: 'dǎ lánqiú', pos: 'Động từ', meaning: 'Chơi bóng rổ', ex: '周末去打篮球。', exPinyin: 'Zhōumò qù dǎ lánqiú.', exMeaning: 'Cuối tuần đi chơi bóng rổ.' },
-                { level: 'HSK 2', word: '好吃', pinyin: 'hǎochī', pos: 'Tính từ', meaning: 'Ngon', ex: '这个菜很好吃。', exPinyin: 'Zhège cài hěn hǎochī.', exMeaning: 'Món này rất ngon.' },
-                { level: 'HSK 2', word: '咖啡', pinyin: 'kāfēi', pos: 'Danh từ', meaning: 'Cà phê', ex: '我想喝一杯咖啡。', exPinyin: 'Wǒ xiǎng hē yī bēi kāfēi.', exMeaning: 'Tôi muốn uống một ly cà phê.' },
-                { level: 'HSK 2', word: '考试', pinyin: 'kǎoshì', pos: 'Danh từ', meaning: 'Kỳ thi', ex: '明天有中文考试。', exPinyin: 'Míngtiān yǒu Zhōngwén kǎoshì.', exMeaning: 'Ngày mai có bài thi tiếng Trung.' },
-                { level: 'HSK 2', word: '快乐', pinyin: 'kuàilè', pos: 'Tính từ', meaning: 'Vui vẻ', ex: '祝你生日快乐！', exPinyin: 'Zhù nǐ shēngrì kuàilè!', exMeaning: 'Chúc bạn sinh nhật vui vẻ!' },
-                { level: 'HSK 2', word: '旅游', pinyin: 'lǚyóu', pos: 'Động từ', meaning: 'Du lịch', ex: '我喜欢去海边旅游。', exPinyin: 'Wǒ xǐhuan qù hǎibiān lǚyóu.', exMeaning: 'Tôi thích đi du lịch biển.' },
-                { level: 'HSK 2', word: '运动', pinyin: 'yùndòng', pos: 'Động từ', meaning: 'Thể thao', ex: '每天要多运动。', exPinyin: 'Měitiān yào duō yùndòng.', exMeaning: 'Mỗi ngày nên tập thể thao nhiều.' },
-                { level: 'HSK 3', word: '爱好', pinyin: 'àihào', pos: 'Danh từ', meaning: 'Sở thích', ex: '我的爱好是看书。', exPinyin: 'Wǒ de àihào shì kànshū.', exMeaning: 'Sở thích của tôi là đọc sách.' },
-                { level: 'HSK 3', word: '安静', pinyin: 'ānjìng', pos: 'Tính từ', meaning: 'Yên tĩnh', ex: '图书馆里很安静。', exPinyin: 'Túshūguǎn lǐ hěn ānjìng.', exMeaning: 'Trong thư viện rất yên tĩnh.' },
-                { level: 'HSK 3', word: '把', pinyin: 'bǎ', pos: 'Giới từ', meaning: 'Đem, lấy', ex: '请把书给我。', exPinyin: 'Qǐng bǎ shū gěi wǒ.', exMeaning: 'Làm ơn đưa cuốn sách cho tôi.' },
-                { level: 'HSK 3', word: '搬', pinyin: 'bān', pos: 'Động từ', meaning: 'Chuyển, dọn', ex: '我们下周搬家。', exPinyin: 'Wǒmen xià zhōu bānjiā.', exMeaning: 'Tuần sau chúng tôi chuyển nhà.' },
-                { level: 'HSK 3', word: '办法', pinyin: 'bànfǎ', pos: 'Danh từ', meaning: 'Cách giải quyết', ex: '你有什么好办法？', exPinyin: 'Nǐ yǒu shénme hǎo bànfǎ?', exMeaning: 'Bạn có cách nào hay không?' },
-                { level: 'HSK 3', word: '办公室', pinyin: 'bàngōngshì', pos: 'Danh từ', meaning: 'Văn phòng', ex: '老师在办公室。', exPinyin: 'Lǎoshī zài bàngōngshì.', exMeaning: 'Cô giáo đang ở văn phòng.' },
-                { level: 'HSK 3', word: '必须', pinyin: 'bìxū', pos: 'Phó từ', meaning: 'Bắt buộc phải', ex: '我们必须准时到。', exPinyin: 'Wǒmen bìxū zhǔnshí dào.', exMeaning: 'Chúng ta bắt buộc phải đến đúng giờ.' },
-                { level: 'HSK 3', word: '变化', pinyin: 'biànhuà', pos: 'Danh từ', meaning: 'Sự thay đổi', ex: '这里变化很大。', exPinyin: 'Zhèlǐ biànhuà hěn dà.', exMeaning: 'Nơi này thay đổi rất nhiều.' },
-                { level: 'HSK 3', word: '表演', pinyin: 'biǎoyǎn', pos: 'Động từ', meaning: 'Biểu diễn', ex: '他们的表演很精彩。', exPinyin: 'Tāmen de biǎoyǎn hěn jīngcǎi.', exMeaning: 'Màn biểu diễn của họ rất đặc sắc.' },
-                { level: 'HSK 3', word: '聪明', pinyin: 'cōngming', pos: 'Tính từ', meaning: 'Thông minh', ex: '这个孩子很聪明。', exPinyin: 'Zhège háizi hěn cōngming.', exMeaning: 'Đứa bé này rất thông minh.' },
-                { level: 'HSK 3', word: '决定', pinyin: 'juédìng', pos: 'Động từ', meaning: 'Quyết định', ex: '我决定学中文。', exPinyin: 'Wǒ juédìng xué Zhōngwén.', exMeaning: 'Tôi quyết định học tiếng Trung.' },
-                { level: 'HSK 3', word: '努力', pinyin: 'nǔlì', pos: 'Tính từ', meaning: 'Chăm chỉ, nỗ lực', ex: '她学习很努力。', exPinyin: 'Tā xuéxí hěn nǔlì.', exMeaning: 'Cô ấy học tập rất chăm chỉ.' }
+                { level: 'HSK 1', word: '高兴', pinyin: 'gāoxìng', pos: 'Tính từ', meaning: 'Vui mừng', ex: '认识你很高兴。', exPinyin: 'Rènshi nǐ hěn gāoxìng.', exMeaning: 'Rất vui được quen biết bạn.' },
+                { level: 'HSK 1', word: '工作', pinyin: 'gōngzuò', pos: 'Động từ', meaning: 'Làm việc, công việc', ex: '我在医院工作。', exPinyin: 'Wǒ zài yīyuàn gōngzuò.', exMeaning: 'Tôi làm việc ở bệnh viện.' },
+                { level: 'HSK 1', word: '好', pinyin: 'hǎo', pos: 'Tính từ', meaning: 'Tốt, khỏe', ex: '今天天气很好。', exPinyin: 'Jīntiān tiānqì hěn hǎo.', exMeaning: 'Thời tiết hôm nay rất tốt.' },
+                { level: 'HSK 1', word: '喝', pinyin: 'hē', pos: 'Động từ', meaning: 'Uống', ex: '我想喝茶。', exPinyin: 'Wǒ xiǎng hē chá.', exMeaning: 'Tôi muốn uống trà.' },
+                { level: 'HSK 1', word: '学习', pinyin: 'xuéxí', pos: 'Động từ', meaning: 'Học tập', ex: '我们学习汉语。', exPinyin: 'Wǒmen xuéxí Hànyǔ.', exMeaning: 'Chúng tôi học tiếng Hán.' }
             ];
 
-            function cleanWordForTTS(w) {
-                return String(w || '').split('|')[0].trim();
-            }
-
-            function getFirstExample(ex) {
-                if (!ex) return '';
-                var s = String(ex).split('/ /')[0].split('//')[0].trim();
-                var m = s.match(/[^。！？!?]+[。！？!?]?/);
-                return m ? m[0].trim() : s;
-            }
-
-            function splitSentenceToChunks(sentence) {
-                var clean = getFirstExample(sentence).replace(/\s+/g, '');
-                var chars = clean.split('');
-                if (chars.length <= 6) return chars;
-                var chunks = [];
-                var i = 0;
-                while (i < chars.length) {
-                    var step = (i + 2 <= chars.length && Math.random() > 0.45) ? 2 : 1;
-                    chunks.push(chars.slice(i, i + step).join(''));
-                    i += step;
-                }
-                return chunks;
-            }
-
-            // 3. STATE & STORAGE
-            var STORAGE_KEY = 'hsk_quest_pro_v3';
             var state = {
-                vocab: SAMPLE_VOCAB.slice(),
-                filtered: SAMPLE_VOCAB.slice(),
-                levelFilter: 'ALL',
-                isCustomData: false,
-                fcIndex: 0,
-                fcStatusFilter: 'all',
-                showPinyin: true,
-                quizListenOnly: false,
-                quizCurrent: null,
-                quizAnswered: false,
-                matchSelected: null,
-                matchMatched: 0,
-                matchTotal: 6,
-                matchMoves: 0,
-                matchSeconds: 0,
-                matchTimerId: null,
-                sentMode: 'sheet',
-                sentCurrent: null,
-                sentChunks: [],
-                sentPicked: [],
-                sentSolved: false,
-                sentShowPinyin: false,
                 xp: 0,
                 level: 1,
-                streak: 0,
+                streak: 1,
                 dailyXp: 0,
                 dailyGoal: 50,
                 lastStudyDate: '',
                 lastCompletedDate: '',
+                mastered: {},
+                vocab: SAMPLE_VOCAB.slice(),
+                filtered: SAMPLE_VOCAB.slice(),
+                isCustomData: false,
+                levelFilter: 'ALL',
+                fcStatusFilter: 'all',
+                fcIndex: 0,
+                showPinyin: true,
                 soundOn: true,
-                mastered: {}
+                quizListenOnly: false,
+                quizAnswered: false,
+                quizCurrent: null,
+                matchMoves: 0,
+                matchSeconds: 0,
+                matchTimerId: null,
+                matchSelected: null,
+                matchMatched: 0,
+                matchTotal: 0,
+                sentMode: 'sheet',
+                sentShowPinyin: false,
+                sentCurrent: null,
+                sentChunks: [],
+                sentPicked: [],
+                sentSolved: false
             };
 
+            // 2. HÀM TIỆN ÍCH NGÀY THÁNG & XỬ LÝ VĂN BẢN
             function getTodayStr() {
                 var d = new Date();
-                var m = String(d.getMonth() + 1).padStart(2, '0');
-                var day = String(d.getDate()).padStart(2, '0');
-                return d.getFullYear() + '-' + m + '-' + day;
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
             }
 
             function getYesterdayStr() {
                 var d = new Date();
                 d.setDate(d.getDate() - 1);
-                var m = String(d.getMonth() + 1).padStart(2, '0');
-                var day = String(d.getDate()).padStart(2, '0');
-                return d.getFullYear() + '-' + m + '-' + day;
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
             }
 
+            function cleanWordForTTS(text) {
+                return String(text || '').replace(/[()（）\[\]【】]/g, ' ').trim();
+            }
+
+            function getFirstExample(ex) {
+                return String(ex || '').split(/\n|\//)[0].trim();
+            }
+
+            function splitSentenceToChunks(sentence) {
+                var clean = String(sentence || '').replace(/[。！？，、,.!?]/g, '').trim();
+                if (!clean) return [];
+                if (clean.indexOf(' ') !== -1) {
+                    return clean.split(/\s+/).filter(Boolean);
+                }
+                var chars = clean.split('');
+                var chunks = [];
+                for (var i = 0; i < chars.length; i++) {
+                    if (i + 1 < chars.length && Math.random() < 0.45) {
+                        chunks.push(chars[i] + chars[i + 1]);
+                        i++;
+                    } else {
+                        chunks.push(chars[i]);
+                    }
+                }
+                return chunks;
+            }
+
+            // 3. LƯU & TẢI TRẠNG THÁI TỪ LOCALSTORAGE
             function loadStorage() {
                 try {
                     var raw = localStorage.getItem(STORAGE_KEY);
-                    if (!raw) return;
+                    if (!raw) {
+                        state.lastStudyDate = getTodayStr();
+                        return;
+                    }
                     var data = JSON.parse(raw);
+                    if (!data || typeof data !== 'object') return;
                     if (typeof data.xp === 'number') state.xp = data.xp;
-                    if (typeof data.level === 'number') state.level = data.level;
-                    if (typeof data.streak === 'number') state.streak = data.streak;
-                    if (typeof data.dailyXp === 'number') state.dailyXp = data.dailyXp;
-                    if (typeof data.dailyGoal === 'number' && data.dailyGoal >= 10) state.dailyGoal = data.dailyGoal;
-                    if (typeof data.lastStudyDate === 'string') state.lastStudyDate = data.lastStudyDate;
-                    if (typeof data.lastCompletedDate === 'string') state.lastCompletedDate = data.lastCompletedDate;
-                    if (data.mastered && typeof data.mastered === 'object') state.mastered = data.mastered;
+                    if (typeof data.level === 'number') state.level = Math.max(1, data.level);
+                    if (typeof data.streak === 'number') state.streak = Math.max(1, data.streak);
+                    if (typeof data.dailyGoal === 'number') state.dailyGoal = data.dailyGoal;
+                    state.lastStudyDate = data.lastStudyDate || getTodayStr();
+                    state.lastCompletedDate = data.lastCompletedDate || '';
+                    if (state.lastStudyDate === getTodayStr()) {
+                        state.dailyXp = typeof data.dailyXp === 'number' ? data.dailyXp : 0;
+                    } else {
+                        state.dailyXp = 0;
+                        state.lastStudyDate = getTodayStr();
+                    }
+                    if (data.mastered && typeof data.mastered === 'object') {
+                        state.mastered = data.mastered;
+                    }
                     if (Array.isArray(data.customVocab) && data.customVocab.length > 0) {
                         state.vocab = data.customVocab;
+                        state.filtered = data.customVocab.slice();
                         state.isCustomData = true;
                     }
-                } catch (e) {}
-
-                var today = getTodayStr();
-                var yesterday = getYesterdayStr();
-                if (state.lastStudyDate !== today) {
-                    state.dailyXp = 0;
-                }
-                if (state.lastCompletedDate && state.lastCompletedDate !== today && state.lastCompletedDate !== yesterday) {
-                    state.streak = 0;
+                } catch (e) {
+                    state.lastStudyDate = getTodayStr();
                 }
             }
 
