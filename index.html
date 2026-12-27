@@ -1195,10 +1195,6 @@
             color: var(--slate-600);
             line-height: 1.4;
         }
-        .lock-input:focus {
-            border-color: var(--orange-500);
-            background: #fff;
-        }
         .lock-msg {
             min-height: 20px;
             font-size: 12.5px;
@@ -1570,6 +1566,7 @@
             <p class="lock-desc">
                 Nhập <b>mã kích hoạt</b> bạn đã nhận khi mua ứng dụng.<br>
                 Bạn chỉ cần nhập <b>1 lần duy nhất</b> trên thiết bị này.
+            </p>
             <input type="text" class="lock-input" id="license-input" placeholder="" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" inputmode="text">
             <button class="btn-primary" id="btn-license-activate" style="width:100%;padding:13px;">
                 🔓 Kích hoạt & Vào học ngay
@@ -1585,7 +1582,7 @@
         (function() {
             'use strict';
 
-            // 0. CẤU HÌNH BẢN QUYỀN (Dán link Web App Google Apps Script vào đây)
+            // 0. CẤU HÌNH BẢN QUYỀN (Link Web App Google Apps Script)
             var LICENSE_API_URL = 'https://script.google.com/macros/s/AKfycbzKd0adHJwYpfqQog8apUWCUiKqPtD2wwYx8tlbzLygSZDsXr2dPwKp3MkF2el3e1J7Zg/exec';
             var LICENSE_KEY_STORAGE = 'hsk_quest_license_v1';
             var DEVICE_ID_STORAGE = 'hsk_quest_device_id';
@@ -1606,7 +1603,6 @@
             function initLicenseGate() {
                 var overlay = document.getElementById('license-overlay');
                 if (!overlay) return;
-                // Nếu chưa dán link Apps Script thì tạm mở khóa để bạn test giao diện
                 if (!LICENSE_API_URL) {
                     overlay.classList.add('hidden');
                     return;
@@ -1620,6 +1616,24 @@
 
                 if (savedCode) {
                     overlay.classList.add('hidden');
+                    // Kiểm tra ngầm xem mã có bị khóa hoặc hết hạn trên Google Sheet không
+                    var checkUrl = LICENSE_API_URL + '?code=' + encodeURIComponent(savedCode) + '&device=' + encodeURIComponent(deviceId);
+                    fetch(checkUrl)
+                        .then(function(r) { return r.json(); })
+                        .then(function(res) {
+                            if (res && res.ok === false) {
+                                try { localStorage.removeItem(LICENSE_KEY_STORAGE); } catch (e) {}
+                                overlay.classList.remove('hidden');
+                                var msgEl = document.getElementById('license-msg');
+                                if (msgEl) {
+                                    msgEl.style.color = '#e11d48';
+                                    msgEl.textContent = res.msg || 'Mã kích hoạt đã hết hạn hoặc bị khóa.';
+                                }
+                            }
+                        })
+                        .catch(function() {
+                            // Nếu mất mạng thì vẫn cho học bình thường
+                        });
                     return;
                 }
 
@@ -1673,7 +1687,6 @@
                     var ctx = canvas.getContext('2d');
                     if (!ctx) return;
 
-                    // Nền bo góc gradient đỏ san hô -> cam -> vàng
                     var grad = ctx.createLinearGradient(0, 0, 512, 512);
                     grad.addColorStop(0, '#ef4444');
                     grad.addColorStop(0.5, '#f97316');
@@ -1681,14 +1694,12 @@
                     ctx.fillStyle = grad;
                     ctx.fillRect(0, 0, 512, 512);
 
-                    // Hào quang nhẹ góc trên phải
                     var glow = ctx.createRadialGradient(405, 110, 8, 405, 110, 95);
                     glow.addColorStop(0, 'rgba(255,255,255,0.45)');
                     glow.addColorStop(1, 'rgba(255,255,255,0)');
                     ctx.fillStyle = glow;
                     ctx.fillRect(300, 0, 212, 212);
 
-                    // Ngôi sao sparkle 4 cánh góc trên phải
                     ctx.save();
                     ctx.translate(402, 108);
                     ctx.fillStyle = '#fef9c3';
@@ -1702,7 +1713,6 @@
                     ctx.fill();
                     ctx.restore();
 
-                    // Chữ 学 lớn ở chính giữa
                     ctx.fillStyle = '#ffffff';
                     ctx.font = '900 268px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
                     ctx.textAlign = 'center';
@@ -1772,7 +1782,6 @@
                 { level: 'HSK 3', word: '努力', pinyin: 'nǔlì', pos: 'Tính từ', meaning: 'Chăm chỉ, nỗ lực', ex: '她学习很努力。', exPinyin: 'Tā xuéxí hěn nǔlì.', exMeaning: 'Cô ấy học tập rất chăm chỉ.' }
             ];
 
-            // Helper làm sạch dữ liệu
             function cleanWordForTTS(w) {
                 return String(w || '').split('|')[0].trim();
             }
@@ -1868,7 +1877,6 @@
                     }
                 } catch (e) {}
 
-                // Kiểm tra qua ngày mới & giữ/reset streak
                 var today = getTodayStr();
                 var yesterday = getYesterdayStr();
                 if (state.lastStudyDate !== today) {
@@ -1997,7 +2005,6 @@
                     if (!('speechSynthesis' in window)) return null;
                     var voices = window.speechSynthesis.getVoices() || [];
                     if (!voices.length) return null;
-                    // Ưu tiên giọng Tingting hoặc zh-CN (Trung Quốc Đại lục)
                     var v = voices.find(function(x) {
                         return /tingting/i.test(x.name || '');
                     }) || voices.find(function(x) {
@@ -2032,7 +2039,6 @@
                         return;
                     }
                     var synth = window.speechSynthesis;
-                    // Đánh thức bộ đọc nếu iOS đang bị paused/kẹt hàng đợi
                     if (synth.paused) synth.resume();
                     synth.cancel();
 
@@ -2048,7 +2054,6 @@
                         u.lang = voice.lang || 'zh-CN';
                     }
 
-                    // Tránh iOS Safari nuốt tiếng khi gọi speak() ngay sau cancel()
                     setTimeout(function() {
                         try {
                             if (synth.paused) synth.resume();
@@ -2083,7 +2088,6 @@
                 document.getElementById('ui-xp-fill').style.width = Math.min(100, (state.xp / targetXp) * 100) + '%';
                 document.getElementById('ui-streak').textContent = String(state.streak);
 
-                // Cập nhật thanh nhiệm vụ XP hằng ngày
                 var dailyBar = document.getElementById('daily-bar');
                 var dailyDone = state.dailyXp >= state.dailyGoal;
                 if (dailyBar) {
@@ -2119,7 +2123,6 @@
                 }
                 state.dailyXp += amount;
 
-                // Kiểm tra hoàn thành nhiệm vụ ngày -> tăng Streak
                 var goalJustCompleted = false;
                 if (state.dailyXp >= state.dailyGoal && state.lastCompletedDate !== today) {
                     if (state.lastCompletedDate === yesterday) {
@@ -2308,7 +2311,7 @@
                 });
             }
 
-            // 11. TAB 4: XẾP CÂU (SENTENCE BUILDER - CÂU TỪ SHEET & CÂU GHÉP NGẪU NHIÊN)
+            // 11. TAB 4: XẾP CÂU (SENTENCE BUILDER)
             var SUBJECTS = [
                 { word: '我', pinyin: 'Wǒ', meaning: 'Tôi' },
                 { word: '你', pinyin: 'Nǐ', meaning: 'Bạn' },
