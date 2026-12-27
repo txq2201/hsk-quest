@@ -1475,11 +1475,6 @@
         <!-- TAB 4: XẾP CÂU (SENTENCE BUILDER) -->
         <section id="tab-sentence" class="tab-panel">
             <div class="card sent-card">
-                <div class="sent-mode-toggle">
-                    <button class="sent-mode-btn active" id="btn-sent-mode-sheet">📄 Câu từ Sheet</button>
-                    <button class="sent-mode-btn" id="btn-sent-mode-gen">🎲 Câu ghép ngẫu nhiên</button>
-                </div>
-
                 <div class="quiz-top">
                     <span style="font-size:12px;font-weight:900;color:var(--orange-600);">✍️ XẾP CÂU</span>
                     <button class="btn-soft" id="btn-sent-toggle-py" style="padding:6px 10px;font-size:11px;">
@@ -1487,7 +1482,7 @@
                     </button>
                 </div>
 
-                <div class="sent-pattern-badge" id="sent-pattern-badge">Khung: Câu ví dụ gốc</div>
+                <div class="sent-pattern-badge" id="sent-pattern-badge" style="display:none;"></div>
                 <div class="sent-vi" id="sent-vi">Tôi thích học tiếng Trung.</div>
                 <div class="sent-py" id="sent-py"></div>
 
@@ -2262,92 +2257,7 @@
                 });
             }
 
-            // 11. TAB 4: XẾP CÂU (SENTENCE BUILDER)
-            var SUBJECTS = [
-                { word: '我', pinyin: 'Wǒ', meaning: 'Tôi' },
-                { word: '你', pinyin: 'Nǐ', meaning: 'Bạn' },
-                { word: '他', pinyin: 'Tā', meaning: 'Anh ấy' },
-                { word: '她', pinyin: 'Tā', meaning: 'Cô ấy' },
-                { word: '我们', pinyin: 'Wǒmen', meaning: 'Chúng tôi' },
-                { word: '爸爸', pinyin: 'Bàba', meaning: 'Bố' },
-                { word: '妈妈', pinyin: 'Māma', meaning: 'Mẹ' },
-                { word: '老师', pinyin: 'Lǎoshī', meaning: 'Giáo viên' },
-                { word: '朋友', pinyin: 'Péngyou', meaning: 'Bạn bè' }
-            ];
-
-            var GRAMMAR_TEMPLATES = [
-                { label: 'Chủ ngữ + 喜欢 + Động từ', parts: ['SUBJ', { w: '喜欢', p: 'xǐhuān', v: 'thích' }, 'VERB'] },
-                { label: 'Chủ ngữ + 经常 + Động từ', parts: ['SUBJ', { w: '经常', p: 'jīngcháng', v: 'thường xuyên' }, 'VERB'] },
-                { label: 'Chủ ngữ + 想 + Động từ', parts: ['SUBJ', { w: '想', p: 'xiǎng', v: 'muốn' }, 'VERB'] },
-                { label: 'Chủ ngữ + 每天都 + Động từ', parts: ['SUBJ', { w: '每天都', p: 'měitiān dōu', v: 'mỗi ngày đều' }, 'VERB'] },
-                { label: 'Chủ ngữ + 不 + Động từ', parts: ['SUBJ', { w: '不', p: 'bù', v: 'không' }, 'VERB'] },
-                { label: 'Danh từ + 很 + Tính từ', parts: ['NOUN', { w: '很', p: 'hěn', v: 'rất' }, 'ADJ'] },
-                { label: 'Danh từ + 太 + Tính từ + 了', parts: ['NOUN', { w: '太', p: 'tài', v: 'quá' }, 'ADJ', { w: '了', p: 'le', v: 'rồi' }] },
-                { label: 'Chủ ngữ + 有 + Danh từ', parts: ['SUBJ', { w: '有', p: 'yǒu', v: 'có' }, 'NOUN'] },
-                { label: 'Chủ ngữ + 在 + Động từ', parts: ['SUBJ', { w: '在', p: 'zài', v: 'đang' }, 'VERB'] },
-                { label: 'Chủ ngữ + 明天去 + Động từ', parts: ['SUBJ', { w: '明天去', p: 'míngtiān qù', v: 'ngày mai đi' }, 'VERB'] },
-                { label: 'Chủ ngữ + 觉得 + Danh từ + 很 + Tính từ', parts: ['SUBJ', { w: '觉得', p: 'juéde', v: 'cảm thấy' }, 'NOUN', { w: '很', p: 'hěn', v: 'rất' }, 'ADJ'] },
-                { label: 'Danh từ + 不太 + Tính từ', parts: ['NOUN', { w: '不太', p: 'bù tài', v: 'không quá' }, 'ADJ'] },
-                { label: 'Chủ ngữ + 刚 + Động từ', parts: ['SUBJ', { w: '刚', p: 'gāng', v: 'vừa mới' }, 'VERB'] },
-                { label: 'Chủ ngữ + 以前常常 + Động từ', parts: ['SUBJ', { w: '以前常常', p: 'yǐqián chángcháng', v: 'trước đây thường' }, 'VERB'] },
-                { label: 'Danh từ + 真 + Tính từ', parts: ['NOUN', { w: '真', p: 'zhēn', v: 'thật sự' }, 'ADJ'] }
-            ];
-
-            function shortMeaning(m) {
-                return String(m || '').split(/[;,]/)[0].trim();
-            }
-
-            function pickWordByPos(posKeyword) {
-                function matchPos(item) {
-                    var p = (item.pos || '').toLowerCase();
-                    if (posKeyword === 'VERB') return p.indexOf('động') !== -1 || p.indexOf('verb') !== -1;
-                    if (posKeyword === 'NOUN') return p.indexOf('danh') !== -1 || p.indexOf('noun') !== -1;
-                    if (posKeyword === 'ADJ') return p.indexOf('tính') !== -1 || p.indexOf('adj') !== -1;
-                    return false;
-                }
-                var pool = state.filtered.filter(matchPos);
-                if (pool.length === 0) pool = state.vocab.filter(matchPos);
-                if (pool.length === 0) pool = SAMPLE_VOCAB.filter(matchPos);
-                var chosen = pool[Math.floor(Math.random() * pool.length)];
-                return {
-                    word: cleanWordForTTS(chosen.word),
-                    pinyin: chosen.pinyin || '',
-                    meaning: shortMeaning(chosen.meaning)
-                };
-            }
-
-            function buildGeneratedSentence() {
-                var tpl = GRAMMAR_TEMPLATES[Math.floor(Math.random() * GRAMMAR_TEMPLATES.length)];
-                var chunks = [];
-                var viParts = [];
-                var pyParts = [];
-                tpl.parts.forEach(function(part) {
-                    if (part === 'SUBJ') {
-                        var s = SUBJECTS[Math.floor(Math.random() * SUBJECTS.length)];
-                        chunks.push({ text: s.word, pinyin: s.pinyin });
-                        viParts.push(s.meaning);
-                        pyParts.push(s.pinyin);
-                    } else if (part === 'VERB' || part === 'NOUN' || part === 'ADJ') {
-                        var w = pickWordByPos(part);
-                        chunks.push({ text: w.word, pinyin: w.pinyin });
-                        viParts.push(w.meaning);
-                        pyParts.push(w.pinyin);
-                    } else {
-                        chunks.push({ text: part.w, pinyin: part.p });
-                        viParts.push(part.v);
-                        pyParts.push(part.p);
-                    }
-                });
-                var cleanTarget = chunks.map(function(c) { return c.text; }).join('');
-                return {
-                    pattern: 'Khung: ' + tpl.label,
-                    cleanTarget: cleanTarget,
-                    exPinyin: pyParts.join(' '),
-                    exMeaning: viParts.join(' ') + '.',
-                    chunks: chunks
-                };
-            }
-
+            // 11. TAB 4: XẾP CÂU (SENTENCE BUILDER) - CHỈ DÙNG CÂU VÍ DỤ TỪ SHEET
             function renderSentence() {
                 var badgeEl = document.getElementById('sent-pattern-badge');
                 var viEl = document.getElementById('sent-vi');
@@ -2355,34 +2265,21 @@
                 var fbEl = document.getElementById('sent-feedback');
                 var chunks = [];
 
-                if (state.sentMode === 'gen') {
-                    var gen = buildGeneratedSentence();
-                    state.sentCurrent = {
-                        cleanTarget: gen.cleanTarget,
-                        exPinyin: gen.exPinyin,
-                        exMeaning: gen.exMeaning
-                    };
-                    chunks = gen.chunks;
-                    badgeEl.textContent = gen.pattern;
-                    viEl.textContent = gen.exMeaning;
-                    pyEl.textContent = state.sentShowPinyin ? gen.exPinyin : '';
-                } else {
-                    var pool = state.filtered.filter(function(i) { return getFirstExample(i.ex).length >= 3; });
-                    if (!pool.length) pool = SAMPLE_VOCAB;
-                    var item = pool[Math.floor(Math.random() * pool.length)];
-                    var exCn = getFirstExample(item.ex);
-                    state.sentCurrent = {
-                        cleanTarget: exCn.replace(/\s+/g, ''),
-                        exPinyin: item.exPinyin || '',
-                        exMeaning: item.exMeaning || item.meaning
-                    };
-                    chunks = splitSentenceToChunks(exCn).map(function(tok) {
-                        return { text: tok, pinyin: '' };
-                    });
-                    badgeEl.textContent = 'Khung: Câu ví dụ gốc từ Sheet';
-                    viEl.textContent = state.sentCurrent.exMeaning;
-                    pyEl.textContent = state.sentShowPinyin ? state.sentCurrent.exPinyin : '';
-                }
+                var pool = state.filtered.filter(function(i) { return getFirstExample(i.ex).length >= 3; });
+                if (!pool.length) pool = SAMPLE_VOCAB;
+                var item = pool[Math.floor(Math.random() * pool.length)];
+                var exCn = getFirstExample(item.ex);
+                state.sentCurrent = {
+                    cleanTarget: exCn.replace(/\s+/g, ''),
+                    exPinyin: item.exPinyin || '',
+                    exMeaning: item.exMeaning || item.meaning
+                };
+                chunks = splitSentenceToChunks(exCn).map(function(tok) {
+                    return { text: tok, pinyin: '' };
+                });
+                if (badgeEl) badgeEl.style.display = 'none';
+                viEl.textContent = state.sentCurrent.exMeaning;
+                pyEl.textContent = state.sentShowPinyin ? state.sentCurrent.exPinyin : '';
 
                 state.sentChunks = chunks;
                 state.sentPicked = [];
@@ -2800,22 +2697,6 @@
             document.getElementById('btn-match-new').onclick = startMatchGame;
 
             // Sentence Events
-            document.getElementById('btn-sent-mode-sheet').onclick = function() {
-                if (state.sentMode === 'sheet') return;
-                state.sentMode = 'sheet';
-                this.classList.add('active');
-                document.getElementById('btn-sent-mode-gen').classList.remove('active');
-                sfxPop();
-                renderSentence();
-            };
-            document.getElementById('btn-sent-mode-gen').onclick = function() {
-                if (state.sentMode === 'gen') return;
-                state.sentMode = 'gen';
-                this.classList.add('active');
-                document.getElementById('btn-sent-mode-sheet').classList.remove('active');
-                sfxPop();
-                renderSentence();
-            };
             document.getElementById('btn-sent-toggle-py').onclick = function() {
                 state.sentShowPinyin = !state.sentShowPinyin;
                 this.classList.toggle('active-toggle', state.sentShowPinyin);
