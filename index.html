@@ -1108,6 +1108,92 @@
             animation: fadeInUp 0.2s ease;
         }
 
+        /* ========== 14. LICENSE LOCK SCREEN ========== */
+        .lock-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 999;
+            background: var(--bg-warm);
+            background-image:
+                radial-gradient(circle at 0% 0%, rgba(254, 215, 170, 0.55) 0%, transparent 50%),
+                radial-gradient(circle at 100% 100%, rgba(254, 240, 138, 0.45) 0%, transparent 50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .lock-overlay.hidden {
+            display: none;
+        }
+        .lock-card {
+            width: 100%;
+            max-width: 390px;
+            background: var(--surface);
+            border-radius: 28px;
+            padding: 28px 22px;
+            text-align: center;
+            border: 1px solid rgba(254, 215, 170, 0.75);
+            box-shadow: 0 24px 48px -12px rgba(234, 88, 12, 0.18);
+        }
+        .lock-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 14px;
+            border-radius: 18px;
+            background: var(--grad-brand);
+            color: #fff;
+            font-size: 34px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 22px -6px rgba(239, 68, 68, 0.45);
+        }
+        .lock-title {
+            font-size: 20px;
+            font-weight: 900;
+            color: var(--slate-900);
+            margin-bottom: 6px;
+        }
+        .lock-desc {
+            font-size: 13px;
+            color: var(--slate-600);
+            line-height: 1.45;
+            margin-bottom: 18px;
+        }
+        .lock-input {
+            width: 100%;
+            padding: 13px 14px;
+            border-radius: 14px;
+            border: 2px solid #fed7aa;
+            background: var(--orange-50);
+            font-size: 16px;
+            font-weight: 800;
+            text-align: center;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--slate-900);
+            outline: none;
+            margin-bottom: 12px;
+        }
+        .lock-input:focus {
+            border-color: var(--orange-500);
+            background: #fff;
+        }
+        .lock-msg {
+            min-height: 20px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--rose-600);
+            margin-top: 10px;
+        }
+        .lock-device {
+            margin-top: 12px;
+            font-size: 10.5px;
+            color: var(--slate-500);
+            font-weight: 600;
+        }
+
         .hide-xs { display: none; }
         @media (min-width: 520px) {
             .hide-xs { display: inline; }
@@ -1200,7 +1286,7 @@
 
             <div class="header-actions">
                 <button class="icon-circle" id="btn-sound" title="Bật/tắt hiệu ứng âm thanh">🔊</button>
-                <button class="sync-btn" id="btn-open-sync" title="Đồng bộ Google Sheet">
+                <button class="sync-btn" id="btn-open-sync" title="Đồng bộ Google Sheet" style="display:none;">
                     <span>🔄</span>
                     <span>Đồng bộ Sheet</span>
                 </button>
@@ -1457,10 +1543,107 @@
     <!-- ==================== TOAST ==================== -->
     <div class="toast" id="toast">Thông báo</div>
 
+    <!-- ==================== LICENSE LOCK SCREEN ==================== -->
+    <div class="lock-overlay hidden" id="license-overlay">
+        <div class="lock-card">
+            <div class="lock-icon hanzi">学</div>
+            <div class="lock-title">Kích hoạt HSK Quest Pro</div>
+            <p class="lock-desc">
+                Nhập <b>mã kích hoạt</b> bạn đã nhận khi mua ứng dụng.<br>
+                Bạn chỉ cần nhập <b>1 lần duy nhất</b> trên thiết bị này.
+            </p>
+            <input type="text" class="lock-input" id="license-input" placeholder="" autocomplete="off">
+            <button class="btn-primary" id="btn-license-activate" style="width:100%;padding:13px;">
+                🔓 Kích hoạt & Vào học ngay
+            </button>
+            <div class="lock-msg" id="license-msg"></div>
+            <div class="lock-device" id="license-device-label"></div>
+        </div>
+    </div>
+
     <!-- ==================== VANILLA JS LOGIC ==================== -->
     <script>
         (function() {
             'use strict';
+
+            // 0. CẤU HÌNH BẢN QUYỀN (Dán link Web App Google Apps Script vào đây)
+            var LICENSE_API_URL = 'https://script.google.com/macros/s/AKfycbzKd0adHJwYpfqQog8apUWCUiKqPtD2wwYx8tlbzLygSZDsXr2dPwKp3MkF2el3e1J7Zg/exec';
+            var LICENSE_KEY_STORAGE = 'hsk_quest_license_v1';
+            var DEVICE_ID_STORAGE = 'hsk_quest_device_id';
+
+            function getOrCreateDeviceId() {
+                try {
+                    var id = localStorage.getItem(DEVICE_ID_STORAGE);
+                    if (!id) {
+                        id = 'DEV-' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
+                        localStorage.setItem(DEVICE_ID_STORAGE, id);
+                    }
+                    return id;
+                } catch (e) {
+                    return 'DEV-UNKNOWN';
+                }
+            }
+
+            function initLicenseGate() {
+                var overlay = document.getElementById('license-overlay');
+                if (!overlay) return;
+                // Nếu chưa dán link Apps Script thì tạm mở khóa để bạn test giao diện
+                if (!LICENSE_API_URL) {
+                    overlay.classList.add('hidden');
+                    return;
+                }
+                var deviceId = getOrCreateDeviceId();
+                var devLabel = document.getElementById('license-device-label');
+                if (devLabel) devLabel.textContent = 'Mã thiết bị: ' + deviceId;
+
+                var savedCode = '';
+                try { savedCode = localStorage.getItem(LICENSE_KEY_STORAGE) || ''; } catch (e) {}
+
+                if (savedCode) {
+                    overlay.classList.add('hidden');
+                    return;
+                }
+
+                overlay.classList.remove('hidden');
+                var input = document.getElementById('license-input');
+                var btn = document.getElementById('btn-license-activate');
+                var msg = document.getElementById('license-msg');
+
+                btn.onclick = function() {
+                    var code = (input.value || '').trim().toUpperCase();
+                    if (!code) {
+                        msg.style.color = '#e11d48';
+                        msg.textContent = 'Vui lòng nhập mã kích hoạt.';
+                        return;
+                    }
+                    btn.disabled = true;
+                    btn.textContent = '⏳ Đang kiểm tra...';
+                    msg.textContent = '';
+
+                    var url = LICENSE_API_URL + '?code=' + encodeURIComponent(code) + '&device=' + encodeURIComponent(deviceId);
+                    fetch(url)
+                        .then(function(r) { return r.json(); })
+                        .then(function(res) {
+                            if (res && res.ok) {
+                                try { localStorage.setItem(LICENSE_KEY_STORAGE, code); } catch (e) {}
+                                msg.style.color = '#059669';
+                                msg.textContent = '🎉 ' + (res.msg || 'Kích hoạt thành công!');
+                                setTimeout(function() { overlay.classList.add('hidden'); }, 600);
+                            } else {
+                                msg.style.color = '#e11d48';
+                                msg.textContent = (res && res.msg) ? res.msg : 'Mã kích hoạt không hợp lệ.';
+                                btn.disabled = false;
+                                btn.textContent = '🔓 Kích hoạt & Vào học ngay';
+                            }
+                        })
+                        .catch(function() {
+                            msg.style.color = '#e11d48';
+                            msg.textContent = 'Không kết nối được máy chủ. Vui lòng thử lại.';
+                            btn.disabled = false;
+                            btn.textContent = '🔓 Kích hoạt & Vào học ngay';
+                        });
+                };
+            }
 
             // 1. TẠO ICON 512x512 PNG ĐẸP CHO IPHONE & FAVICON
             function generateAppIcon() {
@@ -2755,6 +2938,7 @@
             };
 
             // 15. KHỞI TẠO
+            initLicenseGate();
             loadStorage();
             updateHeaderUI();
             applyFilter('ALL');
