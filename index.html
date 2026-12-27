@@ -1109,9 +1109,17 @@
         }
 
         /* ========== 14. LICENSE LOCK SCREEN ========== */
+        body.app-locked > header,
+        body.app-locked > main,
+        body.app-locked > nav,
+        body.app-locked > #sync-modal {
+            display: none !important;
+        }
         .lock-overlay {
-            position: fixed;
-            inset: 0;
+            position: relative;
+            min-height: 100vh;
+            min-height: 100dvh;
+            width: 100%;
             z-index: 999;
             background: var(--bg-warm);
             background-image:
@@ -1120,7 +1128,10 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: max(env(safe-area-inset-top), 20px) 20px max(env(safe-area-inset-bottom), 20px);
+        }
+        .lock-overlay.hidden {
+            display: none !important;
         }
         .lock-overlay.hidden {
             display: none;
@@ -1605,6 +1616,7 @@
                 if (!overlay) return;
                 if (!LICENSE_API_URL) {
                     overlay.classList.add('hidden');
+                    document.body.classList.remove('app-locked');
                     return;
                 }
                 var deviceId = getOrCreateDeviceId();
@@ -1616,6 +1628,7 @@
 
                 if (savedCode) {
                     overlay.classList.add('hidden');
+                    document.body.classList.remove('app-locked');
                     // Kiểm tra ngầm xem mã có bị khóa hoặc hết hạn trên Google Sheet không
                     var checkUrl = LICENSE_API_URL + '?code=' + encodeURIComponent(savedCode) + '&device=' + encodeURIComponent(deviceId);
                     fetch(checkUrl)
@@ -1624,6 +1637,7 @@
                             if (res && res.ok === false) {
                                 try { localStorage.removeItem(LICENSE_KEY_STORAGE); } catch (e) {}
                                 overlay.classList.remove('hidden');
+                                document.body.classList.add('app-locked');
                                 var msgEl = document.getElementById('license-msg');
                                 if (msgEl) {
                                     msgEl.style.color = '#e11d48';
@@ -1638,9 +1652,19 @@
                 }
 
                 overlay.classList.remove('hidden');
+                document.body.classList.add('app-locked');
                 var input = document.getElementById('license-input');
                 var btn = document.getElementById('btn-license-activate');
                 var msg = document.getElementById('license-msg');
+
+                if (input) {
+                    input.addEventListener('touchend', function() {
+                        this.focus();
+                    }, { passive: true });
+                    input.addEventListener('click', function() {
+                        this.focus();
+                    });
+                }
 
                 btn.onclick = function() {
                     var code = (input.value || '').trim().toUpperCase();
@@ -1661,7 +1685,10 @@
                                 try { localStorage.setItem(LICENSE_KEY_STORAGE, code); } catch (e) {}
                                 msg.style.color = '#059669';
                                 msg.textContent = '🎉 ' + (res.msg || 'Kích hoạt thành công!');
-                                setTimeout(function() { overlay.classList.add('hidden'); }, 600);
+                                setTimeout(function() {
+                                    overlay.classList.add('hidden');
+                                    document.body.classList.remove('app-locked');
+                                }, 600);
                             } else {
                                 msg.style.color = '#e11d48';
                                 msg.textContent = (res && res.msg) ? res.msg : 'Mã kích hoạt không hợp lệ.';
