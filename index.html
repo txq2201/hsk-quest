@@ -1637,6 +1637,7 @@
                             if (res && res.ok === false) {
                                 try { localStorage.removeItem(LICENSE_KEY_STORAGE); } catch (e) {}
                                 overlay.classList.remove('hidden');
+                                overlay.style.display = 'flex';
                                 document.body.classList.add('app-locked');
                                 var msgEl = document.getElementById('license-msg');
                                 if (msgEl) {
@@ -1652,6 +1653,7 @@
                 }
 
                 overlay.classList.remove('hidden');
+                overlay.style.display = 'flex';
                 document.body.classList.add('app-locked');
                 var form = document.getElementById('license-form');
                 var input = document.getElementById('license-input');
@@ -2908,12 +2910,98 @@
                 showToast('♻️ Đã khôi phục 44 từ mẫu HSK 1–3');
             };
 
-            // 15. KHỞI TẠO
-            initLicenseGate();
-            loadStorage();
-            updateHeaderUI();
-            applyFilter('ALL');
-            syncFromSheetUrl(document.getElementById('sheet-url-input').value, true);
+            // 15. TẠO ICON PNG 512x512 SẮC NÉT CHO MÀN HÌNH CHÍNH (iOS/Android)
+            function generateAppIconPNG() {
+                try {
+                    var size = 512;
+                    var canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    var ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+
+                    // Nền gradient đỏ -> cam -> vàng
+                    var grad = ctx.createLinearGradient(0, 0, size, size);
+                    grad.addColorStop(0, '#ef4444');
+                    grad.addColorStop(0.55, '#f97316');
+                    grad.addColorStop(1, '#facc15');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, size, size);
+
+                    // Hiệu ứng ánh sáng mềm góc trên trái
+                    var glow = ctx.createRadialGradient(130, 110, 20, 130, 110, 320);
+                    glow.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+                    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.fillRect(0, 0, size, size);
+
+                    // Khung viền ánh kim tinh tế bên trong
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+                    ctx.lineWidth = 10;
+                    var r = 84, pad = 28, w = size - pad * 2, h = size - pad * 2;
+                    ctx.beginPath();
+                    ctx.moveTo(pad + r, pad);
+                    ctx.lineTo(pad + w - r, pad);
+                    ctx.quadraticCurveTo(pad + w, pad, pad + w, pad + r);
+                    ctx.lineTo(pad + w, pad + h - r);
+                    ctx.quadraticCurveTo(pad + w, pad + h, pad + w - r, pad + h);
+                    ctx.lineTo(pad + r, pad + h);
+                    ctx.quadraticCurveTo(pad, pad + h, pad, pad + h - r);
+                    ctx.lineTo(pad, pad + r);
+                    ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+                    ctx.closePath();
+                    ctx.stroke();
+
+                    // Ngôi sao 4 cánh lấp lánh góc trên phải
+                    ctx.save();
+                    ctx.translate(392, 112);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.shadowColor = 'rgba(254, 240, 138, 0.85)';
+                    ctx.shadowBlur = 18;
+                    ctx.beginPath();
+                    for (var i = 0; i < 4; i++) {
+                        ctx.lineTo(0, -34);
+                        ctx.quadraticCurveTo(6, -6, 34, 0);
+                        ctx.rotate(Math.PI / 2);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+
+                    // Chữ 学 đậm nổi bật kèm đổ bóng
+                    ctx.save();
+                    ctx.font = '900 280px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowColor = 'rgba(154, 52, 18, 0.42)';
+                    ctx.shadowBlur = 22;
+                    ctx.shadowOffsetY = 12;
+                    ctx.fillText('学', size / 2, size / 2 + 16);
+                    ctx.restore();
+
+                    var dataUrl = canvas.toDataURL('image/png');
+                    var appleIcon = document.getElementById('apple-touch-icon-link');
+                    var favIcon = document.getElementById('favicon-link');
+                    if (appleIcon) appleIcon.setAttribute('href', dataUrl);
+                    if (favIcon) {
+                        favIcon.setAttribute('type', 'image/png');
+                        favIcon.setAttribute('href', dataUrl);
+                    }
+                } catch (e) {}
+            }
+
+            // 16. KHỞI TẠO (bọc try/catch để không bao giờ bị trắng trang)
+            try { generateAppIconPNG(); } catch (e) {}
+            try { initLicenseGate(); } catch (e) {
+                document.body.classList.remove('app-locked');
+            }
+            try {
+                loadStorage();
+                updateHeaderUI();
+                applyFilter('ALL');
+                syncFromSheetUrl(document.getElementById('sheet-url-input').value, true);
+            } catch (e) {}
         })();
     </script>
 </body>
