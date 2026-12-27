@@ -1175,6 +1175,25 @@
             color: var(--slate-900);
             outline: none;
             margin-bottom: 12px;
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-appearance: none;
+            appearance: none;
+            touch-action: manipulation;
+            pointer-events: auto;
+            position: relative;
+            z-index: 2;
+        }
+        .lock-input:focus {
+            border-color: var(--orange-500);
+            background: #fff;
+        }
+        .lock-note {
+            margin-top: 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--slate-600);
+            line-height: 1.4;
         }
         .lock-input:focus {
             border-color: var(--orange-500);
@@ -1551,11 +1570,11 @@
             <p class="lock-desc">
                 Nhập <b>mã kích hoạt</b> bạn đã nhận khi mua ứng dụng.<br>
                 Bạn chỉ cần nhập <b>1 lần duy nhất</b> trên thiết bị này.
-            </p>
-            <input type="text" class="lock-input" id="license-input" placeholder="" autocomplete="off">
+            <input type="text" class="lock-input" id="license-input" placeholder="" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" inputmode="text">
             <button class="btn-primary" id="btn-license-activate" style="width:100%;padding:13px;">
                 🔓 Kích hoạt & Vào học ngay
             </button>
+            <div class="lock-note">Trên iPhone, hãy Thêm vào màn hình chính trước rồi mới nhập mã kích hoạt</div>
             <div class="lock-msg" id="license-msg"></div>
             <div class="lock-device" id="license-device-label"></div>
         </div>
