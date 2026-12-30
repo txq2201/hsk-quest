@@ -2465,17 +2465,21 @@
             }
 
             // 12. TAB 5: SỔ TAY (DICTIONARY)
-            function renderNotebook() {
+            var nbVisibleCount = 100;
+
+            function renderNotebook(resetLimit) {
+                if (resetLimit !== false) nbVisibleCount = 100;
                 var kw = (document.getElementById('nb-search').value || '').trim().toLowerCase();
                 var rows = state.filtered.filter(function(i) {
                     if (!kw) return true;
                     return (i.word + ' ' + i.pinyin + ' ' + i.meaning).toLowerCase().indexOf(kw) !== -1;
                 });
-                document.getElementById('nb-count').textContent = 'Hiển thị ' + rows.length + ' từ';
+                var showing = Math.min(rows.length, nbVisibleCount);
+                document.getElementById('nb-count').textContent = 'Hiển thị ' + showing + ' / ' + rows.length + ' từ';
                 var listEl = document.getElementById('nb-list');
                 listEl.innerHTML = '';
 
-                rows.slice(0, 100).forEach(function(item) {
+                rows.slice(0, nbVisibleCount).forEach(function(item) {
                     var isMastered = !!state.mastered[item.word];
                     var row = document.createElement('div');
                     row.className = 'nb-item' + (isMastered ? ' mastered' : '');
@@ -2506,7 +2510,7 @@
                         sfxPop();
                         saveStorage();
                         updateHeaderUI();
-                        renderNotebook();
+                        renderNotebook(false);
                     };
 
                     btns.appendChild(spk);
@@ -2515,6 +2519,20 @@
                     row.appendChild(btns);
                     listEl.appendChild(row);
                 });
+
+                if (rows.length > nbVisibleCount) {
+                    var remain = rows.length - nbVisibleCount;
+                    var moreBtn = document.createElement('button');
+                    moreBtn.className = 'btn-soft';
+                    moreBtn.style.width = '100%';
+                    moreBtn.style.marginTop = '6px';
+                    moreBtn.textContent = '⬇️ Xem thêm 100 từ (còn ' + remain + ' từ)';
+                    moreBtn.onclick = function() {
+                        nbVisibleCount += 100;
+                        renderNotebook(false);
+                    };
+                    listEl.appendChild(moreBtn);
+                }
             }
 
             // 13. PARSE CSV TỪ GOOGLE SHEET / FILE
