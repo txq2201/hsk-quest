@@ -1360,6 +1360,7 @@
                 <option value="HSK 4">HSK 4</option>
                 <option value="HSK 5">HSK 5</option>
                 <option value="HSK 6">HSK 6</option>
+                <option value="HSK 7-9">HSK 7-9</option>
             </select>
         </div>
 
@@ -2153,8 +2154,10 @@
                 if (state.levelFilter === 'ALL') {
                     state.filtered = state.vocab.slice();
                 } else {
+                    var normFilter = state.levelFilter.toUpperCase().replace(/[–—]/g, '-').replace(/\s+/g, '');
                     state.filtered = state.vocab.filter(function(item) {
-                        return (item.level || '').toUpperCase() === state.levelFilter.toUpperCase();
+                        var normLevel = (item.level || '').toUpperCase().replace(/[–—]/g, '-').replace(/\s+/g, '');
+                        return normLevel === normFilter;
                     });
                     if (state.filtered.length === 0) {
                         showToast('Chưa có từ ' + state.levelFilter + ', hiển thị tất cả');
