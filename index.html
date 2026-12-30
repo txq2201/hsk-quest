@@ -223,15 +223,15 @@
             gap: 6px;
             background: var(--orange-50);
             border: 1px solid #fed7aa;
-            border-radius: 999px;
-            padding: 3px 10px 3px 3px;
+            border-radius: 14px;
+            padding: 4px 10px 4px 5px;
             flex: 1;
             min-width: 0;
         }
 
         .lvl-badge {
-            width: 24px;
-            height: 24px;
+            width: 26px;
+            height: 26px;
             border-radius: 50%;
             background: var(--grad-brand);
             color: #fff;
@@ -262,6 +262,16 @@
             background: #fed7aa;
             border-radius: 99px;
             overflow: hidden;
+        }
+
+        .xp-rank {
+            font-size: 9px;
+            font-weight: 800;
+            color: var(--slate-600);
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .xp-fill {
@@ -1318,7 +1328,7 @@
         </div>
 
         <div class="header-stats">
-            <div class="xp-group" title="Cấp độ & XP">
+            <div class="xp-group" id="xp-group-btn" title="Chạm để xem danh hiệu hiện tại" style="cursor:pointer;">
                 <div class="lvl-badge" id="ui-level">1</div>
                 <div class="xp-meta">
                     <div class="xp-text">
@@ -1328,6 +1338,7 @@
                     <div class="xp-track">
                         <div class="xp-fill" id="ui-xp-fill"></div>
                     </div>
+                    <div class="xp-rank" id="ui-rank-label">🌱 Tân binh Hán ngữ</div>
                 </div>
             </div>
 
@@ -1624,7 +1635,6 @@
                 if (savedCode) {
                     overlay.classList.add('hidden');
                     document.body.classList.remove('app-locked');
-                    // Kiểm tra ngầm xem mã có bị khóa hoặc hết hạn trên Google Sheet không
                     var checkUrl = LICENSE_API_URL + '?code=' + encodeURIComponent(savedCode) + '&device=' + encodeURIComponent(deviceId);
                     fetch(checkUrl)
                         .then(function(r) { return r.json(); })
@@ -1641,9 +1651,7 @@
                                 }
                             }
                         })
-                        .catch(function() {
-                            // Nếu mất mạng thì vẫn cho học bình thường
-                        });
+                        .catch(function() {});
                     return;
                 }
 
@@ -2009,7 +2017,7 @@
                 } catch (e) {}
             }
 
-            // 7. TOAST, XP & FILTER HELPERS
+            // 7. TOAST, XP, DANH HIỆU & FILTER HELPERS
             var toastTimer = null;
             function showToast(msg) {
                 var el = document.getElementById('toast');
@@ -2023,15 +2031,49 @@
             }
 
             function getXpForLevel(lvl) {
-                return 100 + Math.max(0, (lvl || 1) - 1) * 50;
+                return 100 + Math.max(0, (lvl || 1) - 1) * 500;
+            }
+
+            // Bảng 15 danh hiệu theo cấp Level (1 – 100+)
+            var RANK_TITLES = [
+                { min: 1, icon: '🌱', name: 'Tân binh Hán ngữ' },
+                { min: 3, icon: '📘', name: 'Học viên chăm chỉ' },
+                { min: 6, icon: '✍️', name: 'Thợ săn từ vựng' },
+                { min: 10, icon: '🎯', name: 'Chiến binh HSK' },
+                { min: 15, icon: '🏮', name: 'Sứ giả Pinyin' },
+                { min: 20, icon: '⚔️', name: 'Cao thủ chữ Hán' },
+                { min: 26, icon: '🐼', name: 'Tinh anh Hán ngữ' },
+                { min: 33, icon: '🛡️', name: 'Kỵ sĩ Hán tự' },
+                { min: 41, icon: '🐉', name: 'Bậc thầy HSK' },
+                { min: 50, icon: '🎓', name: 'Học giả Hán tự' },
+                { min: 60, icon: '🔥', name: 'Tông sư Ngôn ngữ' },
+                { min: 70, icon: '💎', name: 'Đại tông sư HSK' },
+                { min: 80, icon: '🌟', name: 'Thiên tài Hán ngữ' },
+                { min: 90, icon: '👑', name: 'Huyền thoại Tiếng Trung' },
+                { min: 100, icon: '🏆', name: 'Chí tôn Hán tự' }
+            ];
+
+            function getRankInfo(lvl) {
+                var current = RANK_TITLES[0];
+                var next = null;
+                for (var i = 0; i < RANK_TITLES.length; i++) {
+                    if (lvl >= RANK_TITLES[i].min) {
+                        current = RANK_TITLES[i];
+                        next = RANK_TITLES[i + 1] || null;
+                    }
+                }
+                return { current: current, next: next };
             }
 
             function updateHeaderUI() {
                 var targetXp = getXpForLevel(state.level);
+                var rankInfo = getRankInfo(state.level);
                 document.getElementById('ui-level').textContent = String(state.level);
                 document.getElementById('ui-level-txt').textContent = String(state.level);
                 document.getElementById('ui-xp-text').textContent = state.xp + '/' + targetXp;
                 document.getElementById('ui-xp-fill').style.width = Math.min(100, (state.xp / targetXp) * 100) + '%';
+                var rankEl = document.getElementById('ui-rank-label');
+                if (rankEl) rankEl.textContent = rankInfo.current.icon + ' ' + rankInfo.current.name;
                 document.getElementById('ui-streak').textContent = String(state.streak);
 
                 var dailyBar = document.getElementById('daily-bar');
@@ -2081,6 +2123,7 @@
                 }
 
                 state.xp += amount;
+                var prevRank = getRankInfo(state.level).current;
                 var leveledUp = false;
                 while (state.xp >= getXpForLevel(state.level)) {
                     state.xp -= getXpForLevel(state.level);
@@ -2088,9 +2131,14 @@
                     leveledUp = true;
                 }
                 if (leveledUp) {
+                    var newRank = getRankInfo(state.level).current;
                     sfxFanfare();
                     fireConfetti();
-                    showToast('🎉 Lên cấp! Bạn đạt Level ' + state.level);
+                    if (newRank.name !== prevRank.name) {
+                        showToast(newRank.icon + ' Mở khóa danh hiệu mới: ' + newRank.name + ' (LVL ' + state.level + ')!');
+                    } else {
+                        showToast('🎉 Lên cấp! Bạn đạt Level ' + state.level);
+                    }
                 } else if (goalJustCompleted) {
                     sfxFanfare();
                     fireConfetti();
@@ -2591,6 +2639,18 @@
             });
 
             // Header Controls
+            document.getElementById('xp-group-btn').onclick = function() {
+                var info = getRankInfo(state.level);
+                var msg = info.current.icon + ' LVL ' + state.level + ' — ' + info.current.name;
+                if (info.next) {
+                    var remain = info.next.min - state.level;
+                    msg += ' (Còn ' + remain + ' cấp nữa lên ' + info.next.name + ')';
+                } else {
+                    msg += ' (Danh hiệu tối thượng!)';
+                }
+                sfxPop();
+                showToast(msg);
+            };
             document.getElementById('level-filter').onchange = function() {
                 applyFilter(this.value);
             };
@@ -2667,10 +2727,17 @@
                 var deck = getFcDeck();
                 if (!deck.length) return;
                 var item = deck[state.fcIndex];
+                var wasMastered = !!state.mastered[item.word];
                 state.mastered[item.word] = true;
                 sfxCorrect();
-                addXP(15);
-                showToast('✅ Đã thuộc "' + item.word + '" (+15 XP)');
+                if (!wasMastered) {
+                    addXP(15);
+                    showToast('✅ Đã thuộc "' + item.word + '" (+15 XP)');
+                } else {
+                    saveStorage();
+                    updateHeaderUI();
+                    showToast('✅ Từ "' + item.word + '" đã thuộc rồi');
+                }
                 if (state.fcStatusFilter !== 'unmastered') {
                     state.fcIndex = (state.fcIndex + 1) % deck.length;
                 }
@@ -2801,7 +2868,6 @@
                     var ctx = canvas.getContext('2d');
                     if (!ctx) return;
 
-                    // Nền gradient đỏ -> cam -> vàng
                     var grad = ctx.createLinearGradient(0, 0, size, size);
                     grad.addColorStop(0, '#ef4444');
                     grad.addColorStop(0.55, '#f97316');
@@ -2809,14 +2875,12 @@
                     ctx.fillStyle = grad;
                     ctx.fillRect(0, 0, size, size);
 
-                    // Hiệu ứng ánh sáng mềm góc trên trái
                     var glow = ctx.createRadialGradient(130, 110, 20, 130, 110, 320);
                     glow.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
                     glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
                     ctx.fillStyle = glow;
                     ctx.fillRect(0, 0, size, size);
 
-                    // Khung viền ánh kim tinh tế bên trong
                     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
                     ctx.lineWidth = 10;
                     var r = 84, pad = 28, w = size - pad * 2, h = size - pad * 2;
@@ -2833,7 +2897,6 @@
                     ctx.closePath();
                     ctx.stroke();
 
-                    // Ngôi sao 4 cánh lấp lánh góc trên phải
                     ctx.save();
                     ctx.translate(392, 112);
                     ctx.fillStyle = '#fef08a';
@@ -2849,7 +2912,6 @@
                     ctx.fill();
                     ctx.restore();
 
-                    // Chữ 学 đậm nổi bật kèm đổ bóng
                     ctx.save();
                     ctx.font = '900 280px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif';
                     ctx.textAlign = 'center';
@@ -2872,7 +2934,7 @@
                 } catch (e) {}
             }
 
-            // 16. KHỞI TẠO (bọc try/catch để không bao giờ bị trắng trang)
+            // 16. KHỞI TẠO
             try { generateAppIconPNG(); } catch (e) {}
             try { initLicenseGate(); } catch (e) {
                 document.body.classList.remove('app-locked');
